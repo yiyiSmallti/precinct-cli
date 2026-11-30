@@ -12,6 +12,10 @@ jobs:
     name: Build six plugin packages
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       GOFLAGS: -mod=readonly
       GOTOOLCHAIN: local
@@ -40,6 +44,10 @@ jobs:
             exit 1
           fi
           sha256sum "${packages[@]}" > SHA256SUMS
+      - name: Attest the package checksums
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/staged/packages/SHA256SUMS
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
