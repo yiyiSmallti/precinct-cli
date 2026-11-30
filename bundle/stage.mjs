@@ -1,15 +1,19 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+function readJSON(relativePath) {
+  return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), 'utf8'))
+}
+
 const [destination, versionOverride, ...selected] = process.argv.slice(2)
-const providers = JSON.parse(readFileSync(new URL('../providers.json', import.meta.url), 'utf8'))
-const marketDescriptions = JSON.parse(readFileSync(new URL('./market-descriptions.json', import.meta.url), 'utf8'))
-const versions = JSON.parse(readFileSync(new URL('./versions.json', import.meta.url), 'utf8'))
+const providers = readJSON('../providers.json')
+const marketDescriptions = readJSON('./market-descriptions.json')
+const versions = readJSON('./versions.json')
 const targets = selected.length > 0 ? selected : Object.keys(providers)
 
 for (const provider of targets) {
   if (!Object.hasOwn(providers, provider)) throw new Error(`Unknown provider: ${provider}`)
-  const { command, configEnv, env, description } = providers[provider]
+  const { command, configEnv, env, description: skillDescription } = providers[provider]
   const marketDescription = marketDescriptions[provider]
   if (typeof marketDescription !== 'string' || !marketDescription.trim()) {
     throw new Error(`Missing market description for ${provider}`)
@@ -46,7 +50,7 @@ for (const provider of targets) {
       profiles: ['personal'],
       sidecar: { darwin: 'bin/managed-cli-darwin', windows: 'bin/managed-cli.exe' },
     },
-    precinctCli: { provider, command, configEnv, env, description },
+    precinctCli: { provider, command, configEnv, env, description: skillDescription },
   }
   writeFileSync(path.join(directory, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   writeFileSync(path.join(directory, 'cordis.patch.yml'),
