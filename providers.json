@@ -1,0 +1,56 @@
+{
+  "github": {
+    "title": "GitHub CLI",
+    "command": "gh",
+    "configEnv": "GH_CONFIG_DIR",
+    "env": "PRECINCT_GITHUB_CLI",
+    "description": "Use GitHub repositories, issues, pull requests and workflows with the managed GitHub CLI.",
+    "login": ["auth login --web"],
+    "status": ["auth", "status", "--no-refresh", "--json", "hosts"]
+  },
+  "gitlab": {
+    "title": "GitLab CLI",
+    "command": "glab",
+    "configEnv": "GLAB_CONFIG_DIR",
+    "env": "PRECINCT_GITLAB_CLI",
+    "description": "Use GitLab projects, issues, merge requests and pipelines with the managed GitLab CLI.",
+    "login": ["auth login"],
+    "status": ["auth", "status", "--all", "--output", "json"]
+  },
+  "feishu": {
+    "title": "飞书 CLI",
+    "command": "lark-cli",
+    "configEnv": "LARKSUITE_CLI_CONFIG_DIR",
+    "env": "PRECINCT_FEISHU_CLI",
+    "description": "Use Feishu messages, documents, calendar and tasks with the managed Feishu CLI and its personal user profile.",
+    "login": ["config init", "auth login --recommend"],
+    "status": ["auth", "status"]
+  },
+  "wecom": {
+    "title": "企业微信 CLI",
+    "command": "wecom-cli",
+    "configEnv": "WECOM_CLI_CONFIG_DIR",
+    "env": "PRECINCT_WECOM_CLI",
+    "description": "Use WeCom capabilities supported by the managed WeCom CLI.",
+    "login": ["auth init"],
+    "status": ["auth", "show", "--status"]
+  },
+  "tmeet": {
+    "title": "腾讯会议 CLI",
+    "command": "tmeet",
+    "configEnv": "TMEET_CLI_CONFIG_DIR",
+    "env": "PRECINCT_TMEET_CLI",
+    "description": "Use Tencent Meeting schedules, meetings and recordings with the managed Tencent Meeting CLI.",
+    "login": ["auth login"],
+    "status": ["auth", "status"]
+  },
+  "dingtalk": {
+    "title": "钉钉 CLI",
+    "command": "dws",
+    "configEnv": "DWS_CONFIG_DIR",
+    "env": "PRECINCT_DINGTALK_CLI",
+    "description": "Use DingTalk messages, documents, calendars and approvals with the managed DingTalk Workspace CLI.",
+    "login": ["auth login"],
+    "status": ["auth", "status", "--readonly", "--format", "json"]
+  }
+}
