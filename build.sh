@@ -38,23 +38,26 @@ build() {
     -ldflags "-s -w -X main.providerID=$provider -X main.version=$version" -o "$3" .
 }
 
-if ! command -v lipo >/dev/null; then
-  go build -o "$stage/machofat" ../precinct-dovetail/tools/machofat/main.go
-fi
+go build -o "$stage/bundletool" ./internal/bundletool
+mkdir "$stage/packages"
 
 for provider in "${providers[@]}"; do
   bin="$stage/$provider-cli/bin"
   version=$(node -p 'require(process.argv[1]).version' "$stage/$provider-cli/package.json")
+  archive="precinct-$provider-cli-$version.tgz"
+  if [[ -e "$dest/packages/$archive" || -L "$dest/packages/$archive" ]]; then
+    echo "Package archive already exists: $dest/packages/$archive" >&2
+    exit 1
+  fi
   build windows amd64 "$bin/managed-cli.exe"
   build darwin arm64 "$stage/arm64"
   build darwin amd64 "$stage/amd64"
-  if command -v lipo >/dev/null; then
-    lipo -create -output "$bin/managed-cli-darwin" "$stage/arm64" "$stage/amd64"
-  else
-    "$stage/machofat" -o "$bin/managed-cli-darwin" "$stage/arm64" "$stage/amd64"
-  fi
+  "$stage/bundletool" universal "$bin/managed-cli-darwin" "$stage/arm64" "$stage/amd64"
+  "$stage/bundletool" pack "$stage/packages/$archive" "$stage/$provider-cli"
 done
 
+mkdir -p -- "$dest/packages"
 for provider in "${providers[@]}"; do
   mv -- "$stage/$provider-cli" "$dest/"
 done
+mv -- "$stage/packages/"*.tgz "$dest/packages/"

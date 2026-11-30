@@ -17,13 +17,10 @@ DT="$STAGING/dovetail"
 "$DT" keygen "$STAGING/test" >/dev/null
 cp "$STAGING/test.pub" "$SITE/test.pub"
 "$ROOT/build.sh" "$STAGING/cli"
-for package in "$STAGING/cli"/*-cli; do
-  "$DT" pack "$package" -o "$STAGING/packages"
-done
-archives=("$STAGING/packages/"*.tgz)
+archives=("$STAGING/cli/packages/"*.tgz)
 if [[ -n ${DAILY_TGZ:-} ]]; then
-  cp -- "$DAILY_TGZ" "$STAGING/packages/"
-  archives+=("$STAGING/packages/$(basename -- "$DAILY_TGZ")")
+  cp -- "$DAILY_TGZ" "$STAGING/"
+  archives+=("$STAGING/$(basename -- "$DAILY_TGZ")")
 fi
 "$DT" publish "${archives[@]}" -dir "$SITE" -key "$STAGING/test.key"
 "$DT" verify "$SITE" -pub "$SITE/test.pub"

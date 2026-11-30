@@ -4,25 +4,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	alcove "github.com/yiyiSmallti/precinct-dovetail/sdk/alcove-plugin-go"
-	"github.com/yiyiSmallti/precinct-dovetail/sdk/alcove-plugin-go/jsonrpc"
+	"github.com/creachadair/jrpc2"
 )
 
 const settingsID = "cli"
 
 type app struct {
-	ctx      context.Context
-	rpc      *jsonrpc.Conn
-	hello    alcove.Hello
-	name     string
-	provider provider
-	store    store
-	pin      release
-	platform string
+	ctx         context.Context
+	rpc         *jrpc2.Server
+	grantedCaps []string
+	name        string
+	provider    provider
+	store       store
+	pin         release
+	platform    string
 
 	mu       sync.Mutex
 	publish  sync.Mutex
@@ -41,20 +41,27 @@ type operation struct {
 func (a *app) registerLaunchHook() {
 	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
 	defer cancel()
-	if err := a.rpc.Call(ctx, "runtime.registerLaunchHook", struct{}{}, nil); err != nil {
+	if _, err := a.rpc.Callback(ctx, "runtime.registerLaunchHook", struct{}{}); err != nil {
 		a.log("warn", "could not register managed CLI launch hook")
 	}
 }
 
-func (a *app) launchHook(launch alcove.LaunchContext) (alcove.LaunchResult, error) {
-	out := alcove.LaunchResult{Env: map[string]string{}, ProfilePatch: []any{}}
-	if !a.hello.Has("runtime_launch_hook") || launch.WorkspaceID == "" || launch.Plugin != "" {
+func (a *app) launchHook(launch launchContext) (launchResult, error) {
+	out := launchResult{Env: map[string]string{}, ProfilePatch: []any{}}
+	if !slices.Contains(a.grantedCaps, "runtime_launch_hook") || launch.WorkspaceID == "" || launch.Plugin != "" {
 		return out, nil
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Second)
 	defer cancel()
-	var workspace alcove.Workspace
-	if err := a.rpc.Call(ctx, "workspace.get", map[string]string{"id": launch.WorkspaceID}, &workspace); err != nil {
+	reply, err := a.rpc.Callback(ctx, "workspace.get", map[string]string{"id": launch.WorkspaceID})
+	if err != nil {
+		return out, err
+	}
+	var workspace struct {
+		ID    string `json:"id"`
+		Owner string `json:"owner"`
+	}
+	if err := reply.UnmarshalResult(&workspace); err != nil {
 		return out, err
 	}
 	if workspace.ID != launch.WorkspaceID || workspace.Owner != "personal" {
@@ -80,14 +87,14 @@ func (a *app) configEnv() map[string]string {
 	return env
 }
 
-func (a *app) onUIAction(action alcove.UIAction) error {
-	if !a.hello.Has("settings_page") || action.ContributionID != settingsID {
+func (a *app) onUIAction(action uiAction) error {
+	if !slices.Contains(a.grantedCaps, "settings_page") || action.ContributionID != settingsID {
 		return errors.New("managed CLI settings page unavailable")
 	}
 	switch action.Action {
 	case "install", "update", "remove", "status":
 	default:
-		return jsonrpc.Errorf(jsonrpc.CodeInvalidParams, "unknown managed CLI action")
+		return jrpc2.Errorf(jrpc2.InvalidParams, "unknown managed CLI action")
 	}
 
 	a.mu.Lock()
@@ -164,13 +171,13 @@ func (a *app) sendPage() {
 	ctx, cancel := context.WithTimeout(a.ctx, time.Second)
 	defer cancel()
 	params := map[string]any{"id": settingsID, "data": a.page()}
-	if err := a.rpc.Call(ctx, "ui.update", params, nil); err != nil && a.ctx.Err() == nil {
+	if _, err := a.rpc.Callback(ctx, "ui.update", params); err != nil && a.ctx.Err() == nil {
 		a.log("warn", "could not update managed CLI settings")
 	}
 }
 
 func (a *app) log(level, message string) {
-	_ = a.rpc.Notify("log", map[string]string{"level": level, "msg": message})
+	_ = a.rpc.Notify(a.ctx, "log", map[string]string{"level": level, "msg": message})
 }
 
 type settingsPage struct {

@@ -3,8 +3,11 @@ module github.com/yiyiSmallti/precinct-cli
 go 1.25.0
 
 require (
-	github.com/yiyiSmallti/precinct-dovetail v0.0.0-00010101000000-000000000000
+	github.com/creachadair/jrpc2 v1.3.5
 	golang.org/x/sys v0.29.0
 )
 
-replace github.com/yiyiSmallti/precinct-dovetail => ../precinct-dovetail
+require (
+	github.com/creachadair/mds v0.26.1 // indirect
+	golang.org/x/sync v0.19.0 // indirect
+)

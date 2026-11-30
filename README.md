@@ -19,9 +19,23 @@
 
 「更新 CLI」按当前插件版本所附的版本锁下载。已验证的旧二进制在更新失败时继续可用。「移除 CLI」删除由插件安装的二进制，CLI 自己管理授权配置和退出登录。
 
-## 构建和本地验收
+## 构建
 
-需要 Go 1.25 或更新版本、Node、pnpm，以及同目录下的 `precinct-dovetail` 源码。Go 边车依赖该仓库的 Alcove SDK，因此从源码构建需要 Dovetail 仓库的读取权限。运行 `./build.sh out/staged` 生成六个可各自用 Dovetail 打包的目录。用 `./build.sh out/staged github` 可只构建 GitHub 插件，各包版本单独记录在 `bundle/versions.json`。版本锁 `releases.json` 为每个目标平台记录官方产物的 URL、SHA-256 和可执行文件在包内的路径。更新锁时对照官方发布校验文件或 npm 完整性记录，再用 `go run . validate-releases` 验证清单。
+在支持 Bash 的环境中，准备 Go 1.25 或更新版本及 Node.js，然后运行以下命令。
+
+```sh
+git clone https://github.com/yiyiSmallti/precinct-cli.git
+cd precinct-cli
+./build.sh out/staged
+```
+
+单独检出本仓库即可构建。每个插件的目录位于 `out/staged/<provider>-cli/`，六个独立的 `.tgz` 位于 `out/staged/packages/`。每个包同时带有 macOS arm64/amd64 通用边车和 Windows x64 边车。本地构建产出未签名包，接入只信任签名包的 Alcove 市场时使用相应的签名流程。
+
+运行 `./build.sh out/staged github` 可只构建 GitHub 插件。各插件版本记录在 `bundle/versions.json`。版本锁 `releases.json` 记录官方 CLI 产物的 URL、SHA-256 和可执行文件路径。更新锁时对照官方发布校验文件或 npm 完整性记录，再运行 `go run . validate-releases`。
+
+## 市场联调
+
+以下脚本用于真实 Alcove 和 Dovetail 的集成验收。它们需要对应项目的检出及 pnpm，并可使用环境变量指定检出位置。
 
 - `e2e/sign-market.sh out/local-market` 生成本地签名索引、插件包和验收公钥。设置 `DAILY_TGZ` 可同时收入生产构建的 Daily 插件包。
 - Alcove 开发版可通过 `ALCOVE_DEV_TRUSTED_KEYS` 读取该目录 `test.pub` 的内容。用独立的 `ALCOVE_DATA_DIR` 启动。若市场未预装，先在「插件」中从文件安装本地 `market/` 子目录的 Dovetail 插件包，再到「插件市场」填写包含 `index.json` 的目录。已发布的 Alcove 使用内置的第一方信任公钥。
