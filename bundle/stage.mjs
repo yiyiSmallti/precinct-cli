@@ -3,12 +3,17 @@ import path from 'node:path'
 
 const [destination, versionOverride, ...selected] = process.argv.slice(2)
 const providers = JSON.parse(readFileSync(new URL('../providers.json', import.meta.url), 'utf8'))
+const marketDescriptions = JSON.parse(readFileSync(new URL('./market-descriptions.json', import.meta.url), 'utf8'))
 const versions = JSON.parse(readFileSync(new URL('./versions.json', import.meta.url), 'utf8'))
 const targets = selected.length > 0 ? selected : Object.keys(providers)
 
 for (const provider of targets) {
   if (!Object.hasOwn(providers, provider)) throw new Error(`Unknown provider: ${provider}`)
-  const { title, command, configEnv, env, description } = providers[provider]
+  const { command, configEnv, env, description } = providers[provider]
+  const marketDescription = marketDescriptions[provider]
+  if (typeof marketDescription !== 'string' || !marketDescription.trim()) {
+    throw new Error(`Missing market description for ${provider}`)
+  }
   const version = versionOverride || versions[provider]
   if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(version)) {
     throw new Error(`Invalid package version for ${provider}`)
@@ -22,7 +27,7 @@ for (const provider of targets) {
   const pkg = {
     name,
     version,
-    description: title + ' · Alcove managed CLI',
+    description: marketDescription,
     license: 'MIT',
     type: 'module',
     main: 'lib/index.js',
