@@ -1,0 +1,106 @@
+name: Build and release plugins
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build six plugin packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOFLAGS: -mod=readonly
+      GOTOOLCHAIN: local
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build and checksum packages
+        shell: bash
+        run: |
+          ./build.sh out/staged
+          cd out/staged/packages
+          shopt -s nullglob
+          packages=(precinct-*-cli-*.tgz)
+          if [[ ${#packages[@]} -ne 6 ]]; then
+            echo "Expected six plugin packages, found ${#packages[@]}" >&2
+            exit 1
+          fi
+          sha256sum "${packages[@]}" > SHA256SUMS
+      - name: Upload build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: precinct-cli-${{ github.sha }}
+          path: out/staged/packages/
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: precinct-cli-${{ github.sha }}
+          path: packages
+      - name: Publish verified packages
+        shell: bash
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum --check SHA256SUMS
+          assets=(precinct-*-cli-*.tgz SHA256SUMS)
+          tag="build-$GITHUB_SHA"
+
+          if ! release=$(gh release view "$tag" --json databaseId,isDraft); then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" \
+              --title "Precinct CLI build ${GITHUB_SHA:0:12}" --notes-file - <<EOF
+          包含六个可单独下载的 Alcove CLI 插件和 SHA-256 校验清单。
+          这些是未签名的 CI 构建包。Alcove 正式插件市场采用独立签名流程。
+
+          源码提交：\`$GITHUB_SHA\`
+          构建记录：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          EOF
+            release=$(gh release view "$tag" --json databaseId,isDraft)
+          fi
+
+          release_id=$(jq -r .databaseId <<<"$release")
+          is_draft=$(jq -r .isDraft <<<"$release")
+          if [[ "$is_draft" == "true" ]]; then
+            gh release upload "$tag" --clobber "${assets[@]}"
+          fi
+
+          expected=$(sha256sum "${assets[@]}" | sed 's/^/sha256:/' | sort)
+          actual=$(gh api "repos/$GH_REPO/releases/$release_id/assets" \
+            --jq '.[] | select(.state == "uploaded") | "\(.digest)  \(.name)"' | sort)
+          diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual")
+
+          if [[ "$is_draft" == "true" ]]; then
+            latest=false
+            main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [[ "$GITHUB_SHA" == "$main_sha" ]]; then
+              latest=true
+            fi
+            gh release edit "$tag" --draft=false --latest="$latest"
+          fi
