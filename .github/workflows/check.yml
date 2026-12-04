@@ -36,3 +36,15 @@ jobs:
           stage=$(mktemp -d)
           trap 'rm -rf -- "$stage"' EXIT
           node bundle/stage.mjs "$stage" ""
+          node e2e/check-packages.mjs "$stage"
+          node --check e2e/index.mjs
+          node --check e2e/helpers.mjs
+          bash -n build.sh e2e/run.sh
+      - name: Index end-to-end acceptance
+        shell: bash
+        run: |
+          if [[ -z ${PRECINCT_CLI_E2E_INDEX_BIN:-} ]]; then
+            echo "SKIP Index e2e: set PRECINCT_CLI_E2E_INDEX_BIN and PRECINCT_CLI_E2E_ARCHIVE_DIR on a macOS/Windows runner; static checks ran above."
+          else
+            ./e2e/run.sh out/index-e2e
+          fi
