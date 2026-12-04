@@ -33,7 +33,7 @@ cd precinct-cli
 
 运行 `./build.sh out/staged github` 可只构建 GitHub 插件。各插件版本记录在 `bundle/versions.json`。版本锁 `releases.json` 记录官方 CLI 产物的 URL、SHA-256 和可执行文件路径。更新锁时对照官方发布校验文件或 npm 完整性记录，再运行 `go run . validate-releases`。
 
-推送到 `main` 后，[GitHub Actions](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/build-release.yml) 从干净检出构建六个包，上传包含六个 `.tgz` 和 `SHA256SUMS` 的构建产物。构建通过后，工作流为该提交自动发布 `build-<commit SHA>` [GitHub Release](https://github.com/yiyiSmallti/precinct-cli/releases)，可逐个下载插件。CI 仅检出本仓库，发布未签名构建包。Alcove 正式插件市场沿用独立签名流程。
+[常规 CI](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/check.yml) 检查版本锁、安装指针和打包配置。`main` 的[发布工作流](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/build-release.yml) 上传构建产物，并在 [Releases](https://github.com/yiyiSmallti/precinct-cli/releases) 的 `build-<commit SHA>` 下提供六个未签名包和 `SHA256SUMS`。正式市场沿用独立签名流程。
 
 ## 市场联调
 
