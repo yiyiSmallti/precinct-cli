@@ -126,7 +126,7 @@ func (a *app) perform(ctx context.Context, job *operation) {
 		result = "安装完成。重新打开工作区即可使用当前版本。"
 	case "remove":
 		err = a.store.remove()
-		result = "移除完成。重新打开工作区即可刷新技能列表。"
+		result = "移除完成。重新打开工作区即可刷新 CLI 环境；重新安装后才能使用对应技能。"
 	case "status":
 		auth, err = a.checkAuth(ctx)
 		result = "授权检查完成"

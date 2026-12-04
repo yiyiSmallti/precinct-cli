@@ -23,9 +23,45 @@ for (const provider of targets) {
     throw new Error(`Invalid package version for ${provider}`)
   }
   const directory = path.join(destination, `${provider}-cli`)
-  mkdirSync(path.join(directory, 'lib'), { recursive: true })
+  const skillName = `precinct-${provider}-cli`
+  const skillDir = path.join(directory, 'skills', skillName)
+  mkdirSync(skillDir, { recursive: true })
   mkdirSync(path.join(directory, 'bin'))
-  copyFileSync(new URL('./index.js', import.meta.url), path.join(directory, 'lib', 'index.js'))
+  const identity = provider === 'feishu' ? 'Use `--as user` where the command supports identity selection. ' : ''
+  writeFileSync(path.join(skillDir, 'SKILL.md'), [
+    '---',
+    `name: ${skillName}`,
+    `description: ${JSON.stringify(skillDescription)}`,
+    '---',
+    '',
+    `# ${providers[provider].title}`,
+    '',
+    `Use the managed executable from the ${env} environment variable through the workspace's shell tool, with its normal approvals. Keep ${configEnv} unchanged: it points to this CLI's personal configuration directory.`,
+    '',
+    `If ${env} or ${configEnv} is unset, stop and ask the user to install the CLI in this plugin's settings and reopen the personal workspace. Do not fall back to a command on PATH or invent an executable/config path.`,
+    '',
+    'Choose the syntax for the shell actually used by the tool (including PowerShell when the tool is named bash on Windows). The quotes preserve spaces in paths.',
+    '',
+    'macOS / POSIX shells (bash, zsh, sh; also Git Bash on Windows):',
+    '```sh',
+    `"$${env}" --help`,
+    '```',
+    '',
+    'Windows PowerShell:',
+    '```powershell',
+    `& "$env:${env}" --help`,
+    '```',
+    '',
+    'Windows cmd.exe:',
+    '```bat',
+    `"%${env}%" --help`,
+    '```',
+    '',
+    `${identity}Use subcommand help for the installed version. Use read-only queries to establish the target and account before requesting approval for writes.`,
+    '',
+    'If authorization is needed, ask the user to follow the native terminal commands in the plugin settings and then check authentication there.',
+    '',
+  ].join('\n'))
   copyFileSync(new URL('../LICENSE', import.meta.url), path.join(directory, 'LICENSE'))
   const name = `@precinct/${provider}-cli`
   const pkg = {
@@ -34,25 +70,16 @@ for (const provider of targets) {
     description: marketDescription,
     license: 'MIT',
     type: 'module',
-    main: 'lib/index.js',
-    exports: {
-      '.': './lib/index.js',
-      './cordis.patch.yml': './cordis.patch.yml',
-      './package.json': './package.json',
-    },
-    files: ['bin', 'lib/index.js', 'cordis.patch.yml'],
-    engines: { dsh: '>=0.2.1-rc.5 <0.3.0' },
-    dsh: { bundle: { patch: './cordis.patch.yml' } },
+    files: ['bin', 'skills'],
     alcove: {
       protocol: 1,
-      host: '>=0.1.0 <0.2.0',
+      host: '>=0.2.0',
       capabilities: ['settings_page', 'runtime_launch_hook'],
       profiles: ['personal'],
+      skillDirs: ['skills'],
       sidecar: { darwin: 'bin/managed-cli-darwin', windows: 'bin/managed-cli.exe' },
     },
     precinctCli: { provider, command, configEnv, env, description: skillDescription },
   }
   writeFileSync(path.join(directory, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
-  writeFileSync(path.join(directory, 'cordis.patch.yml'),
-    `- insert:\n    - id: precinct-${provider}-cli\n      name: '${name}'\n`)
 }
