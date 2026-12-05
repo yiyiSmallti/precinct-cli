@@ -1,8 +1,12 @@
 name: Build and release plugins
 
+# Every push to main builds the six packages as a workflow artifact. A
+# v<version> tag on main also publishes them as a GitHub Release, which the
+# Dovetail market workflow signs and puts on the official index.
 on:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -60,17 +64,33 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag is on main and not yet published
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null) && [[ $draft != true ]]; then
+            echo "::error::$GITHUB_REF_NAME is already published"; exit 1
+          fi
       - name: Download build artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: precinct-cli-${{ github.sha }}
           path: packages
-      - name: Publish verified packages
+      - name: Upload to a draft, check the digests, publish
         shell: bash
         working-directory: packages
         env:
@@ -79,36 +99,26 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS
           assets=(precinct-*-cli-*.tgz SHA256SUMS)
-          tag="build-$GITHUB_SHA"
+          tag=$GITHUB_REF_NAME
 
-          if ! release=$(gh release view "$tag" --json databaseId,isDraft); then
-            gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "Precinct CLI build ${GITHUB_SHA:0:12}" --notes-file - <<EOF
-          包含六个可单独下载的 Alcove CLI 插件和 SHA-256 校验清单。
-          这些是未签名的 CI 构建包。Alcove 正式插件市场采用独立签名流程。
-
-          源码提交：\`$GITHUB_SHA\`
-          构建记录：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-          EOF
-            release=$(gh release view "$tag" --json databaseId,isDraft)
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            {
+              echo '六个可单独下载的 Alcove CLI 插件和 SHA-256 校验清单（未签名；正式市场由 Dovetail 签名上架）：'
+              echo
+              for f in precinct-*-cli-*.tgz; do echo "- \`$f\`"; done
+              echo
+              echo "构建记录：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > "$RUNNER_TEMP/notes.md"
+            gh release create "$tag" --draft --verify-tag --title "Precinct CLI $tag" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+          gh release upload "$tag" --clobber "${assets[@]}"
 
-          release_id=$(jq -r .databaseId <<<"$release")
-          is_draft=$(jq -r .isDraft <<<"$release")
-          if [[ "$is_draft" == "true" ]]; then
-            gh release upload "$tag" --clobber "${assets[@]}"
-          fi
-
+          release_id=$(gh release view "$tag" --json databaseId --jq .databaseId)
           expected=$(sha256sum "${assets[@]}" | sed 's/^/sha256:/' | sort)
-          actual=$(gh api "repos/$GH_REPO/releases/$release_id/assets" \
+          actual=$(gh api "repos/$GH_REPO/releases/$release_id/assets" --paginate \
             --jq '.[] | select(.state == "uploaded") | "\(.digest)  \(.name)"' | sort)
           diff -u <(printf '%s\n' "$expected") <(printf '%s\n' "$actual")
 
-          if [[ "$is_draft" == "true" ]]; then
-            latest=false
-            main_sha=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-            if [[ "$GITHUB_SHA" == "$main_sha" ]]; then
-              latest=true
-            fi
-            gh release edit "$tag" --draft=false --latest="$latest"
-          fi
+          prerelease=false latest=true
+          if [[ $tag == *-* ]]; then prerelease=true latest=false; fi
+          gh release edit "$tag" --draft=false --prerelease="$prerelease" --latest="$latest"

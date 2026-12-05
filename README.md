@@ -33,7 +33,7 @@ cd precinct-cli
 
 运行 `./build.sh out/staged github` 可只构建 GitHub 插件。各插件版本记录在 `bundle/versions.json`。版本锁 `releases.json` 记录官方 CLI 产物的 URL、SHA-256 和可执行文件路径。更新锁时对照官方发布校验文件或 npm 完整性记录，再运行 `go run . validate-releases`。
 
-[常规 CI](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/check.yml) 检查版本锁、安装指针和打包配置。`main` 的[发布工作流](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/build-release.yml) 上传构建产物，并在 [Releases](https://github.com/yiyiSmallti/precinct-cli/releases) 的 `build-<commit SHA>` 下提供六个未签名包和 `SHA256SUMS`。正式市场沿用独立签名流程。
+[常规 CI](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/check.yml) 检查版本锁、安装指针和打包配置。[发布工作流](https://github.com/yiyiSmallti/precinct-cli/actions/workflows/build-release.yml)在每次推送 `main` 时构建六个包，作为工作流产物保留。发版时先在 PR 里改 `bundle/versions.json`，合并后在 `main` 上打 `v<版本>` 标签并推送；工作流把六个未签名包和 `SHA256SUMS` 传进草稿 Release，核对哈希后发布到 [Releases](https://github.com/yiyiSmallti/precinct-cli/releases)。Dovetail 的市场工作流每半小时取最新的正式 `v*` Release，验证来源后签名上架正式索引，只上架版本号变了的插件。
 
 ## Index 端到端验收
 
