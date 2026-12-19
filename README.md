@@ -1,6 +1,6 @@
 # Precinct CLI
 
-六个可分别安装的 Alcove 插件。适用于 macOS arm64、macOS Intel 和 Windows x64。需要 Alcove `>=0.2.0`；通过静态技能目录和 launchHook 支持 Index、Pi、Codex 等运行时。
+六个可分别安装的 Alcove 插件。适用于 macOS arm64、macOS Intel 和 Windows x64。需要 Alcove `>=0.1.7`；通过静态技能目录和 launchHook 支持 Index、Pi、Codex 等运行时。
 
 | 插件包 | 官方命令 |
 | --- | --- |

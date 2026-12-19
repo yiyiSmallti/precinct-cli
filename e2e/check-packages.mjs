@@ -16,7 +16,7 @@ export const contracts = {
 export function checkPackage(directory, provider) {
   const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'))
   assert.equal(pkg.name, `@precinct/${provider}-cli`)
-  assert.equal(pkg.alcove.host, '>=0.2.0')
+  assert.equal(pkg.alcove.host, '>=0.1.7')
   assert.deepEqual(pkg.alcove.skillDirs, ['skills'])
   assert.deepEqual(pkg.files, ['bin', 'skills'])
   assert.equal(pkg.alcove.protocol, 1)

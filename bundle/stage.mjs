@@ -73,7 +73,7 @@ for (const provider of targets) {
     files: ['bin', 'skills'],
     alcove: {
       protocol: 1,
-      host: '>=0.2.0',
+      host: '>=0.1.7',
       capabilities: ['settings_page', 'runtime_launch_hook'],
       profiles: ['personal'],
       skillDirs: ['skills'],
